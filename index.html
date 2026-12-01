@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Каталог шорт</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #ffffff);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #f4f4f5);
+      --text: var(--tg-theme-text-color, #18181b);
+      --hint: var(--tg-theme-hint-color, #71717a);
+      --button: var(--tg-theme-button-color, #2563eb);
+      --button-text: var(--tg-theme-button-text-color, #ffffff);
+      --border: rgba(128, 128, 128, 0.18);
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      padding-bottom: 90px;
+      line-height: 1.4;
+    }
+
+    /* Шапка и фильтры */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg);
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .search-box {
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--secondary-bg);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: var(--hint);
+    }
+
+    .size-filters {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .size-filters::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-chip {
+      padding: 7px 14px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--secondary-bg);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .filter-chip.active {
+      background: var(--button);
+      color: var(--button-text);
+      border-color: var(--button);
+    }
+
+    /* Сетка каталога */
+    .catalog {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      padding: 14px 16px;
+    }
+
+    .card {
+      background: var(--secondary-bg);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+    }
+
+    .card-img-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: rgba(128, 128, 128, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .card-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--hint);
+      font-weight: 700;
+      font-size: 18px;
+      text-align: center;
+      padding: 12px;
+    }
+
+    .sku-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 8px;
+      backdrop-filter: blur(4px);
+    }
+
+    .card-body {
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .card-price {
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      color: var(--hint);
+      margin-bottom: 10px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .sizes-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .size-btn {
+      padding: 6px 2px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.12s ease;
+    }
+
+    .size-btn.selected {
+      background: var(--button);
+      color: var(--button-text);
+      border-color: var(--button);
+    }
+
+    .size-btn.disabled {
+      opacity: 0.32;
+      text-decoration: line-through;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .book-btn {
+      width: 100%;
+      padding: 9px;
+      border-radius: 10px;
+      border: none;
+      background: var(--button);
+      color: var(--button-text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .book-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Модальное окно подтверждения брони */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg);
+      border-radius: 20px 20px 0 0;
+      padding: 20px 18px 28px;
+      animation: slideUp 0.22s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .order-summary {
+      background: var(--secondary-bg);
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
+
+    .order-summary div {
+      margin-bottom: 4px;
+    }
+
+    .comment-input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--secondary-bg);
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      padding: 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--secondary-bg);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      flex: 2;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      background: var(--button);
+      color: var(--button-text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Экран успеха */
+    .success-screen {
+      display: none;
+      padding: 40px 20px;
+      text-align: center;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    .success-screen.active {
+      display: block;
+    }
+
+    .success-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(22, 163, 74, 0.15);
+      color: var(--success);
+      font-size: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+    }
+
+    .success-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .success-desc {
+      color: var(--hint);
+      font-size: 15px;
+      margin-bottom: 24px;
+    }
+
+    .seller-btn {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      border-radius: 14px;
+      background: var(--button);
+      color: var(--button-text);
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .back-catalog-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--secondary-bg);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Лоадер и пустое состояние */
+    .status-box {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--hint);
+      font-size: 15px;
+    }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--button);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ОСНОВНОЙ ЭКРАН КАТАЛОГА -->
+  <div id="catalogView">
+    <div class="header">
+      <div class="search-box">
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Поиск по артикулу (например, SH-012) или модели..."
+        />
+      </div>
+      <div class="size-filters" id="sizeFilters">
+        <button class="filter-chip active" data-size="ALL">Все в наличии</button>
+        <button class="filter-chip" data-size="L">L</button>
+        <button class="filter-chip" data-size="XL">XL</button>
+        <button class="filter-chip" data-size="2XL">2XL</button>
+        <button class="filter-chip" data-size="3XL">3XL</button>
+      </div>
+    </div>
+
+    <div id="loader" class="status-box">
+      <div class="spinner"></div>
+      <div>Загружаем актуальное наличие со склада...</div>
+    </div>
+
+    <div id="catalogGrid" class="catalog"></div>
+    <div id="emptyState" class="status-box" style="display: none;">
+      По выбранным фильтрам ничего не найдено
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ БРОНИ -->
+  <div id="bookingModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-title">Подтверждение брони</div>
+      <div class="order-summary" id="modalSummary"></div>
+      <input
+        type="text"
+        id="orderComment"
+        class="comment-input"
+        placeholder="Комментарий или способ доставки (необязательно)"
+      />
+      <div class="modal-actions">
+        <button class="btn-secondary" id="cancelModalBtn">Отмена</button>
+        <button class="btn-primary" id="confirmOrderBtn">Подтвердить бронь</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЭКРАН УСПЕШНОЙ БРОНИ -->
+  <div id="successView" class="success-screen">
+    <div class="success-icon">✓</div>
+    <div class="success-title" id="successOrderTitle">Бронь №1001 оформлена!</div>
+    <div class="success-desc" id="successOrderDesc"></div>
+    <a id="contactSellerBtn" class="seller-btn" href="#" target="_blank">
+      Написать продавцу
+    </a>
+    <button id="backToCatalogBtn" class="back-catalog-btn">
+      Вернуться в каталог
+    </button>
+  </div>
+
+  <script>
+    // ================= НАСТРОЙКИ ФРОНТЕНДА =================
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwIybYfy_xTycaxwBawMO0FWDpHfo3pa97aOikROGu3ekkFRfMMBDEPBDP68c1Xec7BzQ/exec';
+    const SELLER_USERNAME = BBresale_manager// Например: 'ivan_shorts'
+    const PHOTOS_FOLDER = 'photos'; // Папка рядом с index.html, где лежат фото SH-001.jpg и т.д.
+
+    // Инициализация Telegram WebApp
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    function haptic(type = 'light') {
+      if (tg && tg.HapticFeedback) {
+        if (type === 'success' || type === 'error') {
+          tg.HapticFeedback.notificationOccurred(type);
+        } else {
+          tg.HapticFeedback.impactOccurred(type);
+        }
+      }
+    }
+
+    // Состояние приложения
+    let allProducts = [];
+    let selectedSizeFilter = 'ALL';
+    let searchQuery = '';
+    let selectedSizesBySku = {}; // { 'SH-001': 'XL' }
+    let pendingOrder = null;
+
+    // Элементы DOM
+    const catalogView = document.getElementById('catalogView');
+    const successView = document.getElementById('successView');
+    const catalogGrid = document.getElementById('catalogGrid');
+    const loader = document.getElementById('loader');
+    const emptyState = document.getElementById('emptyState');
+    const searchInput = document.getElementById('searchInput');
+    const bookingModal = document.getElementById('bookingModal');
+    const modalSummary = document.getElementById('modalSummary');
+    const orderComment = document.getElementById('orderComment');
+    const confirmOrderBtn = document.getElementById('confirmOrderBtn');
+
+    // Загрузка товаров из Google Таблицы
+    async function loadCatalog() {
+      loader.style.display = 'block';
+      catalogGrid.innerHTML = '';
+      emptyState.style.display = 'none';
+
+      try {
+        const response = await fetch(GAS_WEB_APP_URL);
+        const data = await response.json();
+
+        if (data.status !== 'ok') {
+          throw new Error(data.message || 'Ошибка загрузки каталога');
+        }
+
+        allProducts = data.products || [];
+        renderCatalog();
+      } catch (err) {
+        loader.innerHTML = `<div style="color: var(--danger);">Ошибка загрузки: ${err.message}</div>`;
+      }
+    }
+
+    // Отрисовка карточек
+    function renderCatalog() {
+      loader.style.display = 'none';
+      catalogGrid.innerHTML = '';
+
+      const filtered = allProducts.filter(p => {
+        const matchesSearch =
+          p.sku.toLowerCase().includes(searchQuery) ||
+          p.name.toLowerCase().includes(searchQuery);
+
+        if (!matchesSearch) return false;
+
+        if (selectedSizeFilter === 'ALL') {
+          return p.totalAvailable > 0;
+        }
+        return (p.sizes[selectedSizeFilter] || 0) > 0;
+      });
+
+      if (filtered.length === 0) {
+        emptyState.style.display = 'block';
+        return;
+      }
+
+      emptyState.style.display = 'none';
+      const sizesList = ['L', 'XL', '2XL', '3XL'];
+
+      filtered.forEach(product => {
+        // Если выбран фильтр по размеру, автоматически подсвечиваем его в карточке
+        if (selectedSizeFilter !== 'ALL' && product.sizes[selectedSizeFilter] > 0) {
+          selectedSizesBySku[product.sku] = selectedSizeFilter;
+        }
+
+        const chosenSize = selectedSizesBySku[product.sku] || '';
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const sizesHtml = sizesList.map(sz => {
+          const count = product.sizes[sz] || 0;
+          const isDisabled = count <= 0;
+          const isSelected = chosenSize === sz && !isDisabled;
+          return `
+            <button
+              class="size-btn ${isDisabled ? 'disabled' : ''} ${isSelected ? 'selected' : ''}"
+              data-sku="${product.sku}"
+              data-size="${sz}"
+              ${isDisabled ? 'disabled' : ''}
+            >${sz}</button>
+          `;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="card-img-wrap">
+            <span class="sku-badge">${product.sku}</span>
+            <img
+              class="card-img"
+              src="${PHOTOS_FOLDER}/${product.sku}.jpg"
+              alt="${product.name}"
+              loading="lazy"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            />
+            <div class="card-placeholder" style="display: none;">
+              <span>🩳</span>
+              <span style="font-size: 13px; margin-top: 6px;">${product.sku}</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-price">${product.price.toLocaleString('ru-RU')} ₽</div>
+            <div class="card-title">${product.name}</div>
+            <div class="sizes-grid">${sizesHtml}</div>
+            <button
+              class="book-btn"
+              data-book-sku="${product.sku}"
+              ${!chosenSize ? 'disabled' : ''}
+            >
+              ${chosenSize ? `Забронировать (${chosenSize})` : 'Выберите размер'}
+            </button>
+          </div>
+        `;
+
+        catalogGrid.appendChild(card);
+      });
+    }
+
+    // Обработка кликов по размерам и кнопке бронирования
+    catalogGrid.addEventListener('click', (e) => {
+      const sizeBtn = e.target.closest('.size-btn');
+      if (sizeBtn && !sizeBtn.disabled) {
+        haptic('light');
+        const sku = sizeBtn.dataset.sku;
+        const size = sizeBtn.dataset.size;
+        selectedSizesBySku[sku] = size;
+        renderCatalog();
+        return;
+      }
+
+      const bookBtn = e.target.closest('.book-btn');
+      if (bookBtn && !bookBtn.disabled) {
+        haptic('medium');
+        const sku = bookBtn.dataset.bookSku;
+        const size = selectedSizesBySku[sku];
+        const product = allProducts.find(p => p.sku === sku);
+        if (!product || !size) return;
+
+        pendingOrder = { product, size };
+        modalSummary.innerHTML = `
+          <div><b>Модель:</b> ${product.name} (${product.sku})</div>
+          <div><b>Размер:</b> ${size}</div>
+          <div><b>Стоимость:</b> ${product.price.toLocaleString('ru-RU')} ₽</div>
+        `;
+        orderComment.value = '';
+        bookingModal.classList.add('open');
+      }
+    });
+
+    // Фильтры по размерам
+    document.getElementById('sizeFilters').addEventListener('click', (e) => {
+      const chip = e.target.closest('.filter-chip');
+      if (!chip) return;
+      haptic('light');
+      document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      selectedSizeFilter = chip.dataset.size;
+      renderCatalog();
+    });
+
+    // Поиск по артикулу/названию
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      renderCatalog();
+    });
+
+    // Закрытие модального окна
+    document.getElementById('cancelModalBtn').addEventListener('click', () => {
+      bookingModal.classList.remove('open');
+      pendingOrder = null;
+    });
+
+    // Отправка заказа в Google Apps Script
+    confirmOrderBtn.addEventListener('click', async () => {
+      if (!pendingOrder) return;
+
+      confirmOrderBtn.disabled = true;
+      confirmOrderBtn.textContent = 'Оформляем...';
+
+      const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
+        ? tg.initDataUnsafe.user
+        : { id: '', username: '', first_name: 'Гость' };
+
+      const payload = {
+        action: 'create_order',
+        sku: pendingOrder.product.sku,
+        size: pendingOrder.size,
+        comment: orderComment.value.trim(),
+        user: {
+          id: tgUser.id,
+          username: tgUser.username,
+          first_name: tgUser.first_name
+        }
+      };
+
+      try {
+        // Используем text/plain, чтобы избежать CORS preflight-запроса в Google Apps Script
+        const response = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+
+        if (result.status === 'ok') {
+          haptic('success');
+          bookingModal.classList.remove('open');
+          showSuccessScreen(result);
+        } else {
+          haptic('error');
+          alert(result.message || 'Не удалось оформить бронь');
+          bookingModal.classList.remove('open');
+          await loadCatalog(); // Обновляем остатки
+        }
+      } catch (err) {
+        haptic('error');
+        alert('Ошибка сети при оформлении заказа. Попробуйте еще раз.');
+      } finally {
+        confirmOrderBtn.disabled = false;
+        confirmOrderBtn.textContent = 'Подтвердить бронь';
+      }
+    });
+
+    // Отображение экрана успешной брони
+    function showSuccessScreen(order) {
+      catalogView.style.display = 'none';
+      successView.classList.add('active');
+
+      document.getElementById('successOrderTitle').textContent = `Бронь №${order.orderId} оформлена!`;
+      document.getElementById('successOrderDesc').textContent =
+        `Шорты ${order.model} (${order.sku}), размер ${order.size} забронированы за вами. Нажмите кнопку ниже, чтобы согласовать оплату и доставку.`;
+
+      const messageText = `Привет! Оформил бронь №${order.orderId} на шорты ${order.model} (${order.sku}), размер ${order.size}.`;
+      const tgLink = `https://t.me/${SELLER_USERNAME}?text=${encodeURIComponent(messageText)}`;
+
+      const contactBtn = document.getElementById('contactSellerBtn');
+      contactBtn.href = tgLink;
+      contactBtn.onclick = (e) => {
+        if (tg && tg.openTelegramLink) {
+          e.preventDefault();
+          tg.openTelegramLink(tgLink);
+        }
+      };
+    }
+
+    // Возврат в каталог после заказа
+    document.getElementById('backToCatalogBtn').addEventListener('click', () => {
+      successView.classList.remove('active');
+      catalogView.style.display = 'block';
+      selectedSizesBySku = {};
+      loadCatalog();
+    });
+
+    // Старт
+    loadCatalog();
+  </script>
+</body>
+</html>
